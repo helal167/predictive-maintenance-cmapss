@@ -1,0 +1,6 @@
+**/.streamlit/secrets.toml
+**/state/
+**/outbox/
+__pycache__/
+.venv/
+*.pyc

@@ -1,0 +1,123 @@
+{
+  "watch_threshold": 0.45,
+  "rule": "smallest thr in 0.05..0.95 with <=2% of dev engines entering watch at RUL>60",
+  "dev_median_lead_watch": 29.0,
+  "dev_engines_watch_gt60": 2,
+  "grid": [
+    {
+      "thr": 0.05,
+      "early_gt60": 28,
+      "median_lead": 47.5,
+      "missed": 0
+    },
+    {
+      "thr": 0.1,
+      "early_gt60": 22,
+      "median_lead": 43.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.15,
+      "early_gt60": 15,
+      "median_lead": 38.5,
+      "missed": 0
+    },
+    {
+      "thr": 0.2,
+      "early_gt60": 12,
+      "median_lead": 36.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.25,
+      "early_gt60": 7,
+      "median_lead": 34.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.3,
+      "early_gt60": 5,
+      "median_lead": 32.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.35,
+      "early_gt60": 5,
+      "median_lead": 31.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.4,
+      "early_gt60": 3,
+      "median_lead": 30.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.45,
+      "early_gt60": 2,
+      "median_lead": 29.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.5,
+      "early_gt60": 1,
+      "median_lead": 28.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.55,
+      "early_gt60": 1,
+      "median_lead": 28.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.6,
+      "early_gt60": 1,
+      "median_lead": 27.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.65,
+      "early_gt60": 1,
+      "median_lead": 26.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.7,
+      "early_gt60": 0,
+      "median_lead": 25.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.75,
+      "early_gt60": 0,
+      "median_lead": 25.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.8,
+      "early_gt60": 0,
+      "median_lead": 22.5,
+      "missed": 0
+    },
+    {
+      "thr": 0.85,
+      "early_gt60": 0,
+      "median_lead": 20.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.9,
+      "early_gt60": 0,
+      "median_lead": 19.0,
+      "missed": 0
+    },
+    {
+      "thr": 0.95,
+      "early_gt60": 0,
+      "median_lead": 16.5,
+      "missed": 0
+    }
+  ],
+  "data": "train_FD001 out-of-fold only"
+}

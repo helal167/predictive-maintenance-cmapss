@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>שרטוט מסכים — Dashboard תחזוקה חזויה</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#1f2937;--muted:#6b7280;--line:#e5e7eb;
+--ok:#16a34a;--okbg:#dcfce7;--watch:#ca8a04;--watchbg:#fef9c3;--alert:#dc2626;--alertbg:#fee2e2;--done:#6b7280;--donebg:#f3f4f6;--acc:#0f766e}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+.note{background:#fff7ed;border-bottom:1px solid #fed7aa;padding:8px 16px;font-size:13px;color:#9a3412}
+header{display:flex;align-items:center;gap:16px;padding:12px 20px;background:#0f172a;color:#fff}
+header h1{font-size:19px;margin:0;font-weight:700}header .sp{flex:1}
+.player{display:flex;gap:8px;align-items:center;font-size:13px;background:#1e293b;padding:6px 10px;border-radius:8px}
+.player button{background:#334155;color:#fff;border:0;border-radius:6px;padding:4px 10px}
+nav{display:flex;gap:4px;padding:0 20px;background:#fff;border-bottom:1px solid var(--line)}
+nav a{padding:10px 14px;font-size:14px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent}
+nav a.on{color:var(--ink);border-color:var(--acc);font-weight:700}
+main{display:grid;grid-template-columns:1fr 380px;gap:16px;padding:16px 20px}
+.kpis{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.kpi b{display:block;font-size:26px}.kpi span{font-size:13px;color:var(--muted)}
+.kpi.a b{color:var(--alert)}.kpi.w b{color:var(--watch)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.panel h2{font-size:15px;margin:0 0 10px}
+.fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.eng{border-radius:8px;padding:8px;font-size:12px;border:1px solid var(--line)}
+.eng b{display:block;font-size:15px}.eng.alert{background:var(--alertbg);border-color:#fca5a5}
+.eng.watch{background:var(--watchbg);border-color:#fde047}.eng.ok{background:var(--okbg);border-color:#bbf7d0}.eng.done{background:var(--donebg)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-bottom:10px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:4px;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}
+th{color:var(--muted);font-weight:600}
+.tag{padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700}
+.tag.a{background:var(--alertbg);color:var(--alert)}.tag.w{background:var(--watchbg);color:var(--watch)}
+.btn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:3px 8px;font-size:12px}
+.btn.p{background:var(--acc);color:#fff;border-color:var(--acc)}
+.side .row{display:flex;justify-content:space-between;font-size:13px;margin:4px 0}
+.big{font-size:30px;font-weight:700;color:var(--alert)}
+svg text{font-family:Arial;font-size:11px;fill:#6b7280}
+.bar{display:flex;align-items:center;gap:8px;font-size:12px;margin:4px 0}.bar i{height:10px;border-radius:3px;background:#f87171;display:block}
+.bar i.n{background:#60a5fa}
+.msg{background:#f8fafc;border:1px dashed #94a3b8;border-radius:8px;padding:10px;font-size:13px;line-height:1.5}
+.warn{font-size:12px;color:#92400e;background:#fffbeb;border-radius:6px;padding:6px 8px;margin-top:6px}
+.cap{grid-column:1/-1;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="note">שרטוט לאישור בלבד — המספרים לדוגמה, לא תוצאות. המערכת עצמה תיבנה ב-Streamlit.</div>
+<header>
+  <h1>מערכת תחזוקה חזויה — צי מנועי טורבינה</h1><div class="sp"></div>
+  <div class="player">השמעת נתונים: <button>▶ הפעל</button><button>⏸</button> מהירות ×4 · מחזור נוכחי: <b>132</b></div>
+</header>
+<nav><a class="on">מסך צי</a><a>מנוע</a><a>התרעות ויומן</a><a>חיזוי על נתונים חדשים</a><a>ביצועי המודל</a></nav>
+<main>
+  <div class="kpis">
+    <div class="kpi a"><b>3</b><span>התרעות פתוחות</span></div>
+    <div class="kpi a"><b>1</b><span>ממתינות לאישור</span></div>
+    <div class="kpi w"><b>5</b><span>במעקב</span></div>
+    <div class="kpi"><b>91</b><span>תקינים</span></div>
+    <div class="kpi"><b>2</b><span>נסגרו היום</span></div>
+  </div>
+
+  <section class="panel">
+    <h2>מסך צי — ממוין לפי דחיפות</h2>
+    <div class="legend"><span><i class="dot" style="background:var(--alert)"></i>התרעה</span><span><i class="dot" style="background:var(--watch)"></i>מעקב</span><span><i class="dot" style="background:var(--ok)"></i>תקין</span><span><i class="dot" style="background:var(--done)"></i>טופל</span></div>
+    <div class="fleet">
+      <div class="eng alert"><b>מנוע 34</b>ציון 0.99<br>RUL: 8 עד 22</div>
+      <div class="eng alert"><b>מנוע 82</b>ציון 0.98<br>RUL: 5 עד 20</div>
+      <div class="eng alert"><b>מנוע 20</b>ציון 0.95*<br>RUL: 10 עד 25</div>
+      <div class="eng watch"><b>מנוע 42</b>ציון 0.93<br>RUL: 15 עד 35</div>
+      <div class="eng watch"><b>מנוע 56</b>ציון 0.91</div>
+      <div class="eng watch"><b>מנוע 91</b>ציון 0.85</div>
+      <div class="eng watch"><b>מנוע 68</b>ציון 0.81</div>
+      <div class="eng watch"><b>מנוע 76</b>ציון 0.78</div>
+      <div class="eng done"><b>מנוע 31</b>טופל</div>
+      <div class="eng ok"><b>מנוע 1</b>0.02</div><div class="eng ok"><b>מנוע 2</b>0.01</div><div class="eng ok"><b>מנוע 3</b>0.04</div>
+      <div class="eng ok"><b>מנוע 4</b>0.03</div><div class="eng ok"><b>מנוע 5</b>0.01</div><div class="eng ok"><b>…</b>91 תקינים</div>
+    </div>
+    <p style="font-size:12px;color:var(--muted)">* מנוע 20: הציון ירד מתחת לסף, אבל ההתרעה נשארת פתוחה עד אישור (Latch).</p>
+
+    <h2 style="margin-top:16px">התרעות פתוחות</h2>
+    <table>
+      <tr><th>מנוע</th><th>רמה</th><th>נפתחה במחזור</th><th>למה (בקצרה)</th><th>פעולה</th></tr>
+      <tr><td>34</td><td><span class="tag a">התרעה</span></td><td>128</td><td>טמפ' מוצא מדחס ↑, לחץ ↓</td><td><button class="btn p">אשר טיפול</button> <button class="btn">התרעת שווא</button></td></tr>
+      <tr><td>82</td><td><span class="tag a">התרעה</span></td><td>131</td><td>מהירות ליבה ↑</td><td><span style="color:var(--muted)">אושר ע"י טכנאי/ת</span> <button class="btn">סגור — טופל</button></td></tr>
+      <tr><td>42</td><td><span class="tag w">מעקב</span></td><td>120</td><td>מגמה עולה ב-3 חיישנים</td><td><button class="btn">נבדק</button></td></tr>
+    </table>
+  </section>
+
+  <aside class="panel side">
+    <h2>מנוע 34 — פרטים</h2>
+    <div class="row"><span>הסתברות לכשל בתוך 30 מחזורים</span><b>0.99</b></div>
+    <div class="row"><span>זמן משוער שנותר (RUL)</span><span class="big">8 עד 22</span></div>
+    <div class="warn">⚠ ליד הכשל המודל נוטה להעריך יותר זמן ממה שנשאר. התייחסו לגבול התחתון.</div>
+    <svg viewBox="0 0 340 120" width="100%" style="margin-top:10px">
+      <line x1="30" y1="10" x2="330" y2="10" stroke="#e5e7eb"/><line x1="30" y1="100" x2="330" y2="100" stroke="#e5e7eb"/>
+      <line x1="30" y1="15" x2="330" y2="15" stroke="#dc2626" stroke-dasharray="4 3"/><text x="300" y="12">סף 0.97</text>
+      <line x1="30" y1="45" x2="330" y2="45" stroke="#ca8a04" stroke-dasharray="4 3"/><text x="290" y="42">סף מעקב</text>
+      <polyline fill="none" stroke="#0f766e" stroke-width="2" points="30,98 70,97 110,95 150,92 190,85 220,70 250,52 280,30 305,16 330,12"/>
+      <text x="30" y="115">מחזור 90</text><text x="290" y="115">מחזור 132</text>
+    </svg>
+    <h2 style="margin-top:8px">למה ההתרעה? (SHAP)</h2>
+    <div class="bar"><span style="width:150px">טמפ' מוצא מדחס — מגמה</span><i style="width:120px"></i></div>
+    <div class="bar"><span style="width:150px">לחץ סטטי — ממוצע נע</span><i style="width:90px"></i></div>
+    <div class="bar"><span style="width:150px">מהירות ליבה — שינוי</span><i style="width:60px"></i></div>
+    <div class="bar"><span style="width:150px">יחס דלק — ממוצע נע</span><i class="n" style="width:25px"></i></div>
+    <h2 style="margin-top:12px">ההודעה שנשלחת (Email/Slack)</h2>
+    <div class="msg">🔴 <b>מנוע 34 — התרעת תחזוקה</b><br>חריגה צפויה בתוך כ-8 עד 22 מחזורים (הסתברות 0.99).<br>בגלל: עלייה בטמפרטורת מוצא המדחס וירידה בלחץ הסטטי ב-10 המחזורים האחרונים.<br>פעולה: לאשר בממשק ולפתוח הזמנת עבודה.</div>
+  </aside>
+  <p class="cap">מסכים נוספים: "חיזוי על נתונים חדשים" (העלאת CSV או שינוי ערכי חיישנים ← הסתברות, רמה, RUL והסבר); "ביצועי המודל" (Accuracy, ‏AUC, ‏F1, טבלת יעדים, Feature Importance, שיעור משוב); "התרעות ויומן" (כל ההתרעות, מי אישר ומתי, סיבת סגירה, ייצוא).</p>
+</main>
+</body>
+</html>

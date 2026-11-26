@@ -1,0 +1,148 @@
+{
+  "feature_cols": [
+    "op_setting_1",
+    "op_setting_2",
+    "op_setting_3",
+    "sensor_2",
+    "sensor_3",
+    "sensor_4",
+    "sensor_7",
+    "sensor_8",
+    "sensor_9",
+    "sensor_11",
+    "sensor_12",
+    "sensor_13",
+    "sensor_14",
+    "sensor_15",
+    "sensor_17",
+    "sensor_20",
+    "sensor_21",
+    "sensor_2_rmean",
+    "sensor_2_rstd",
+    "sensor_2_delta",
+    "sensor_2_slope",
+    "sensor_3_rmean",
+    "sensor_3_rstd",
+    "sensor_3_delta",
+    "sensor_3_slope",
+    "sensor_4_rmean",
+    "sensor_4_rstd",
+    "sensor_4_delta",
+    "sensor_4_slope",
+    "sensor_7_rmean",
+    "sensor_7_rstd",
+    "sensor_7_delta",
+    "sensor_7_slope",
+    "sensor_8_rmean",
+    "sensor_8_rstd",
+    "sensor_8_delta",
+    "sensor_8_slope",
+    "sensor_9_rmean",
+    "sensor_9_rstd",
+    "sensor_9_delta",
+    "sensor_9_slope",
+    "sensor_11_rmean",
+    "sensor_11_rstd",
+    "sensor_11_delta",
+    "sensor_11_slope",
+    "sensor_12_rmean",
+    "sensor_12_rstd",
+    "sensor_12_delta",
+    "sensor_12_slope",
+    "sensor_13_rmean",
+    "sensor_13_rstd",
+    "sensor_13_delta",
+    "sensor_13_slope",
+    "sensor_14_rmean",
+    "sensor_14_rstd",
+    "sensor_14_delta",
+    "sensor_14_slope",
+    "sensor_15_rmean",
+    "sensor_15_rstd",
+    "sensor_15_delta",
+    "sensor_15_slope",
+    "sensor_17_rmean",
+    "sensor_17_rstd",
+    "sensor_17_delta",
+    "sensor_17_slope",
+    "sensor_20_rmean",
+    "sensor_20_rstd",
+    "sensor_20_delta",
+    "sensor_20_slope",
+    "sensor_21_rmean",
+    "sensor_21_rstd",
+    "sensor_21_delta",
+    "sensor_21_slope",
+    "cycle_norm"
+  ],
+  "target_cols": [
+    "RUL",
+    "RUL_capped",
+    "label_30",
+    "rul_stage"
+  ],
+  "id_cols": [
+    "unit_id",
+    "time_cycle"
+  ],
+  "n_features": 74,
+  "winsor_bounds": {
+    "sensor_2": [
+      641.65,
+      643.93
+    ],
+    "sensor_3": [
+      1577.6129999999998,
+      1605.871
+    ],
+    "sensor_4": [
+      1391.883,
+      1431.517
+    ],
+    "sensor_7": [
+      551.16,
+      555.07
+    ],
+    "sensor_8": [
+      2387.96,
+      2388.29
+    ],
+    "sensor_9": [
+      9036.35,
+      9155.239
+    ],
+    "sensor_11": [
+      47.05,
+      48.21
+    ],
+    "sensor_12": [
+      519.55,
+      522.8
+    ],
+    "sensor_13": [
+      2387.96,
+      2388.29
+    ],
+    "sensor_14": [
+      8115.416,
+      8220.02
+    ],
+    "sensor_15": [
+      8.3685,
+      8.53507
+    ],
+    "sensor_17": [
+      390.0,
+      397.0
+    ],
+    "sensor_20": [
+      38.37,
+      39.18
+    ],
+    "sensor_21": [
+      23.0195,
+      23.50884
+    ]
+  },
+  "max_cycle_const": 362
+}

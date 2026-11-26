@@ -1,0 +1,69 @@
+{
+  "frozen_at_utc": "2026-11-06T17:52:54.122626+00:00",
+  "test_set_used": false,
+  "smoke_run": false,
+  "decision_1_winsorization": {
+    "use_winsor": false,
+    "leader": "LSTM",
+    "pr_auc_gain": 0.007531612741106697,
+    "fold_std": 0.00927316505989497,
+    "rule": "keep only if gain > fold std of the no-winsor variant"
+  },
+  "decision_2_alert_rule": {
+    "definition": "alert = k consecutive cycles with calibrated prob >= threshold",
+    "outcome_bins": {
+      "missed": "no alert",
+      "late": "RUL < 5",
+      "on_time": "5 <= RUL <= 30",
+      "premature": "RUL > 30"
+    },
+    "objective": "max on_time s.t. missed <= 2%; ties: fewer premature, smaller k",
+    "per_model": {
+      "LogisticRegression": {
+        "k": 1,
+        "threshold": 0.97,
+        "oof_missed": 0.0,
+        "oof_on_time": 0.99,
+        "oof_premature": 0.0,
+        "oof_median_lead": 14.5
+      },
+      "RandomForest": {
+        "k": 1,
+        "threshold": 0.96,
+        "oof_missed": 0.0,
+        "oof_on_time": 0.99,
+        "oof_premature": 0.0,
+        "oof_median_lead": 15.0
+      },
+      "XGBoost": {
+        "k": 1,
+        "threshold": 0.96,
+        "oof_missed": 0.0,
+        "oof_on_time": 0.99,
+        "oof_premature": 0.01,
+        "oof_median_lead": 16.0
+      },
+      "LSTM": {
+        "k": 3,
+        "threshold": 0.97,
+        "oof_missed": 0.0,
+        "oof_on_time": 0.96,
+        "oof_premature": 0.04,
+        "oof_median_lead": 16.5
+      }
+    }
+  },
+  "decision_3_models": {
+    "final": "LogisticRegression",
+    "backup_tabular": "RandomForest",
+    "rule": "max on_time under the alert constraint; tie -> higher OOF PR-AUC"
+  },
+  "lstm_final_epochs": 11,
+  "preprocessing": "preprocessing.joblib (winsor bounds or None, scaler, max_cycle_const, feature_cols)",
+  "models": {
+    "LogisticRegression": "LogisticRegression.joblib",
+    "RandomForest": "RandomForest.joblib",
+    "XGBoost": "XGBoost.joblib",
+    "LSTM": "LSTM.keras + LSTM_calibrator.joblib"
+  }
+}

@@ -1,0 +1,96 @@
+"""Alert state with Latch, stored in SQLite (survives restarts).
+
+Levels: 'watch' (yellow, informational) and 'alert' (red, frozen rule prob >= 0.97).
+Latch: an alert/watch never closes by itself when the score drops. It closes only by a user action:
+  watch -> 'checked' (נבדק) or upgraded to alert;  alert -> acknowledged, then closed as 'handled' or 'false_alarm'.
+"""
+import os
+import sqlite3
+from datetime import datetime
+
+DB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "state", "alerts.db")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS alerts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  unit_id INTEGER, level TEXT, opened_cycle INTEGER, opened_prob REAL, rul_low INTEGER, rul_high INTEGER,
+  reason TEXT, status TEXT DEFAULT 'open', acked_by TEXT, acked_at TEXT, closed_at TEXT, closed_cycle INTEGER,
+  close_reason TEXT, feedback TEXT, note TEXT, flaps INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+"""
+
+
+def _now():
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+
+def conn():
+    os.makedirs(os.path.dirname(DB), exist_ok=True)
+    c = sqlite3.connect(DB, check_same_thread=False)
+    c.row_factory = sqlite3.Row
+    c.executescript(SCHEMA)
+    return c
+
+
+def reset():
+    c = conn(); c.execute("DELETE FROM alerts"); c.execute("DELETE FROM meta"); c.commit()
+
+
+def get_meta(k, default=None):
+    r = conn().execute("SELECT v FROM meta WHERE k=?", (k,)).fetchone()
+    return r["v"] if r else default
+
+
+def set_meta(k, v):
+    c = conn(); c.execute("INSERT OR REPLACE INTO meta VALUES (?,?)", (k, str(v))); c.commit()
+
+
+def active(c=None):
+    """Open records (status open or acknowledged), keyed by unit."""
+    c = c or conn()
+    return {r["unit_id"]: dict(r) for r in c.execute("SELECT * FROM alerts WHERE status IN ('open','acked')")}
+
+
+def process(rows, watch_thr, alert_thr, make_reason, on_new_alert):
+    """Feed new (unit, cycle, prob, rul_low, rul_high) rows in time order. Opens/upgrades records; never auto-closes."""
+    c = conn(); act = active(c); new_alerts = []
+    for r in rows:
+        u, cyc, p = int(r["unit_id"]), int(r["time_cycle"]), float(r["prob"])
+        cur = act.get(u)
+        if p >= alert_thr:
+            if cur is None or cur["level"] == "watch":
+                if cur is not None:   # upgrade: close the watch record as superseded
+                    c.execute("UPDATE alerts SET status='closed', closed_at=?, closed_cycle=?, close_reason='upgraded' WHERE id=?",
+                              (_now(), cyc, cur["id"]))
+                reason = make_reason(u, cyc)
+                cur_id = c.execute("INSERT INTO alerts (unit_id, level, opened_cycle, opened_prob, rul_low, rul_high, reason) "
+                                   "VALUES (?,?,?,?,?,?,?)", (u, "alert", cyc, p, r["rul_low"], r["rul_high"], reason)).lastrowid
+                act[u] = {"id": cur_id, "level": "alert", "status": "open"}
+                new_alerts.append((u, cyc, p, r["rul_low"], r["rul_high"], reason))
+        elif p >= watch_thr:
+            if cur is None:
+                cur_id = c.execute("INSERT INTO alerts (unit_id, level, opened_cycle, opened_prob, rul_low, rul_high, reason) "
+                                   "VALUES (?,?,?,?,?,?,?)", (u, "watch", cyc, p, r["rul_low"], r["rul_high"], make_reason(u, cyc))).lastrowid
+                act[u] = {"id": cur_id, "level": "watch", "status": "open"}
+        elif cur is not None and cur["level"] == "alert":
+            # score fell below the alert threshold: Latch keeps it open, but we log the flap
+            c.execute("UPDATE alerts SET flaps = flaps + 1 WHERE id=?", (cur["id"],))
+    c.commit()
+    for a in new_alerts:
+        on_new_alert(*a)
+    return len(new_alerts)
+
+
+def acknowledge(alert_id, who):
+    c = conn(); c.execute("UPDATE alerts SET status='acked', acked_by=?, acked_at=? WHERE id=?", (who, _now(), alert_id)); c.commit()
+
+
+def close(alert_id, cycle, reason, feedback=None, note=None):
+    c = conn()
+    c.execute("UPDATE alerts SET status='closed', closed_at=?, closed_cycle=?, close_reason=?, feedback=?, note=? WHERE id=?",
+              (_now(), cycle, reason, feedback, note, alert_id))
+    c.commit()
+
+
+def all_alerts():
+    return [dict(r) for r in conn().execute("SELECT * FROM alerts ORDER BY id DESC")]
