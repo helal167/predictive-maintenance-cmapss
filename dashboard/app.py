@@ -121,7 +121,7 @@ def reason_text(unit, cycle):
 def on_new_alert(unit, cycle, prob, lo, hi, reason):
     rec = notify.send(unit, cycle, prob, lo, hi, reason, secrets_dict())
     st.session_state.setdefault("toasts", []).append(f"🔴 התרעה חדשה: מנוע {unit} (מחזור {cycle})"
-                                                     + (" — נשלח מייל" if "email" in rec["delivered"] else ""))
+                                                     + (f" — נשלח ל-{notify.delivered_he(rec)}" if rec["delivered"] else ""))
 
 
 def advance_to(cycle):
@@ -156,13 +156,14 @@ with st.sidebar:
         else:
             st.session_state.cycle = int(jump)
     st.metric("מחזור נוכחי", st.session_state.cycle)
-    if st.button("↺ איפוס ההדגמה (מוחק יומן ודואר יוצא)"):
+    if st.button("↺ איפוס ההדגמה (מוחק יומן והודעות)"):
         state.reset(); notify.clear_outbox(); st.session_state.cycle = 1; st.session_state.playing = False; st.rerun()
     st.divider()
     st.caption(f"כלל התרעה קפוא: הסתברות ≥ {ALERT_THR} (k=1). סף \"מעקב\": ≥ {WATCH_THR} (נבחר על נתוני פיתוח בלבד).")
     st.caption("✅ חתימת התצורה הקפואה אומתה" if M.config_ok else "⚠ חתימת התצורה לא תואמת!")
-    mail = "smtp" in secrets_dict()
-    st.caption("📧 שליחת מייל: מופעלת" if mail else "📧 מצב הדגמה: ההודעות נשמרות בתיבת דואר יוצא מקומית")
+    chans = notify.configured(secrets_dict())
+    st.caption("💬 שליחת התרעות ל-Slack: מופעלת" if "slack" in chans
+               else "💬 מצב הדגמה: Slack לא הוגדר — ההודעות נשמרות בתיבת יוצא מקומית")
 
 advance_to(st.session_state.cycle)
 for t in st.session_state.pop("toasts", []):
@@ -283,17 +284,18 @@ with tab_log:
     else:
         st.markdown(html_table(log_view(HIST)), unsafe_allow_html=True)
         st.download_button("⬇ ייצוא היומן (CSV)", HIST.to_csv(index=False).encode("utf-8-sig"), "alerts_log.csv", "text/csv")
-    st.subheader("📧 דואר יוצא (הודעות התרעה)")
-    if st.button("שלח מייל בדיקה"):
+    st.subheader("💬 הודעות התרעה שנשלחו (Slack)")
+    if st.button("שלח הודעת בדיקה ל-Slack"):
         rec = notify.send(0, st.session_state.cycle, 0.99, 10, 25, "הודעת בדיקה מהמערכת", secrets_dict())
-        if "email" in rec["delivered"]:
-            st.success("מייל הבדיקה נשלח.")
-        elif "error" in rec:
-            st.error("השליחה נכשלה: " + rec["error"])
-        else:
-            st.warning("לא הוגדרו פרטי מייל (.streamlit/secrets.toml). ההודעה נשמרה בדואר היוצא בלבד.")
+        if rec["delivered"]:
+            st.success(f"הודעת הבדיקה נשלחה ל-{notify.delivered_he(rec)}.")
+        if rec.get("errors"):
+            for ch, err in rec["errors"].items():
+                st.error(f"השליחה ל-{notify.CHANNEL_HE.get(ch, ch)} נכשלה: {err}")
+        if not rec["delivered"] and not rec.get("errors"):
+            st.warning("Slack לא הוגדר (.streamlit/secrets.toml). ההודעה נשמרה בתיבת היוצא המקומית בלבד.")
     for m in notify.read_outbox(20):
-        st.markdown(f"<div class='msg'>{m['body']}<br><small>{m['time']} · נשלח: {', '.join(m['delivered']) or 'דואר יוצא מקומי בלבד'}</small></div>",
+        st.markdown(f"<div class='msg'>{m['body']}<br><small>{m['time']} · נשלח ל: {notify.delivered_he(m)}</small></div>",
                     unsafe_allow_html=True)
         st.write("")
 

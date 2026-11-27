@@ -1,14 +1,13 @@
-"""Alert notifications.
+"""Alert notifications — Slack (main channel).
 
 Demo mode (default): every alert message is shown in the app and appended to outbox/alerts_outbox.jsonl
 (and a readable outbox/alerts_outbox.txt). Real delivery happens ONLY if the user configures
 .streamlit/secrets.toml locally (never committed):
 
     [slack]
-    webhook_url = "https://hooks.slack.com/services/..."
+    webhook_url = "https://hooks.slack.com/services/..."   # Slack Incoming Webhook
 
-    [smtp]
-    host = "smtp.example.com"   port = 587   user = "..."   password = "..."   to = "team@example.com"
+An optional [smtp] section (e-mail) is still supported as a secondary channel; see secrets.toml.example.
 """
 import json
 import os
@@ -18,6 +17,7 @@ from datetime import datetime
 from email.mime.text import MIMEText
 
 OUTBOX = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "outbox")
+CHANNEL_HE = {"slack": "Slack", "email": "מייל"}
 
 
 def build_message(unit, cycle, prob, rul_low, rul_high, reason):
@@ -30,30 +30,74 @@ def build_message(unit, cycle, prob, rul_low, rul_high, reason):
     return subject, body
 
 
+def slack_payload(unit, cycle, prob, rul_low, rul_high, reason, subject, body):
+    """Readable Slack message (Block Kit). `text` is the fallback shown in notifications."""
+    return {
+        "text": body,
+        "blocks": [
+            {"type": "header", "text": {"type": "plain_text", "text": subject, "emoji": True}},
+            {"type": "section", "fields": [
+                {"type": "mrkdwn", "text": f"*הסתברות לכשל בתוך 30 מחזורים:*\n{prob:.2f}"},
+                {"type": "mrkdwn", "text": f"*זמן משוער שנותר (RUL):*\n{rul_low} עד {rul_high} מחזורים"},
+                {"type": "mrkdwn", "text": f"*נפתחה במחזור:*\n{cycle}"},
+                {"type": "mrkdwn", "text": "*מצב:*\nפתוחה — ממתינה לאישור"},
+            ]},
+            {"type": "section", "text": {"type": "mrkdwn", "text": f"*למה?* {reason}."}},
+            {"type": "context", "elements": [{"type": "mrkdwn",
+                "text": "פעולה: לאשר בממשק ולפתוח הזמנת עבודה. ההתרעה תישאר פתוחה עד שתאושר (Latch)."}]},
+        ],
+    }
+
+
+def configured(secrets):
+    secrets = secrets or {}
+    out = []
+    if secrets.get("slack", {}).get("webhook_url"):
+        out.append("slack")
+    if secrets.get("smtp", {}).get("host"):
+        out.append("email")
+    return out
+
+
 def send(unit, cycle, prob, rul_low, rul_high, reason, secrets=None):
     subject, body = build_message(unit, cycle, prob, rul_low, rul_high, reason)
     os.makedirs(OUTBOX, exist_ok=True)
     rec = {"time": datetime.now().isoformat(timespec="seconds"), "unit": unit, "cycle": cycle, "prob": round(prob, 4),
-           "rul_low": rul_low, "rul_high": rul_high, "subject": subject, "body": body, "delivered": []}
+           "rul_low": rul_low, "rul_high": rul_high, "subject": subject, "body": body, "delivered": [], "errors": {}}
     secrets = secrets or {}
-    try:
-        if "slack" in secrets and secrets["slack"].get("webhook_url"):
-            req = urllib.request.Request(secrets["slack"]["webhook_url"], data=json.dumps({"text": body}).encode("utf-8"),
+    channels = configured(secrets)
+    # each channel separately: a failure in one never blocks the other, and never stops the dashboard
+    if "slack" in channels:
+        try:
+            payload = slack_payload(unit, cycle, prob, rul_low, rul_high, reason, subject, body)
+            req = urllib.request.Request(secrets["slack"]["webhook_url"], data=json.dumps(payload).encode("utf-8"),
                                          headers={"Content-Type": "application/json"})
-            urllib.request.urlopen(req, timeout=10); rec["delivered"].append("slack")
-        if "smtp" in secrets and secrets["smtp"].get("host"):
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                if resp.status != 200:
+                    raise RuntimeError(f"Slack החזיר קוד {resp.status}")
+            rec["delivered"].append("slack")
+        except Exception as e:
+            rec["errors"]["slack"] = str(e)
+    if "email" in channels:
+        try:
             s = secrets["smtp"]; msg = MIMEText(body, "plain", "utf-8")
             msg["Subject"], msg["From"], msg["To"] = subject, s["user"], s["to"]
             with smtplib.SMTP(s["host"], int(s.get("port", 587)), timeout=15) as srv:
                 srv.starttls(); srv.login(s["user"], s["password"]); srv.send_message(msg)
             rec["delivered"].append("email")
-    except Exception as e:  # delivery problems must never stop the dashboard
-        rec["error"] = str(e)
+        except Exception as e:
+            rec["errors"]["email"] = str(e)
+    if not rec["errors"]:
+        del rec["errors"]
     with open(os.path.join(OUTBOX, "alerts_outbox.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     with open(os.path.join(OUTBOX, "alerts_outbox.txt"), "a", encoding="utf-8") as f:
         f.write(body + "\n" + "-" * 60 + "\n")
     return rec
+
+
+def delivered_he(rec):
+    return ", ".join(CHANNEL_HE.get(c, c) for c in rec.get("delivered", [])) or "תיבת יוצא מקומית בלבד"
 
 
 def read_outbox(n=50):

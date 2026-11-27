@@ -5,7 +5,7 @@ Students: סאאיד ק'זל, הלאל עאמר · Supervisor: מר רגא שמ�
 
 The system predicts, for every operating cycle of every engine, the probability of failure within the next 30 cycles,
 raises alerts with an explanation, estimates the remaining useful life (RUL), and presents everything in a Hebrew
-Streamlit dashboard with e-mail alerts, an alert log and technician feedback.
+Streamlit dashboard with Slack alerts, an alert log and technician feedback.
 
 ## Repository
 | Folder | Content |
@@ -17,10 +17,10 @@ Streamlit dashboard with e-mail alerts, an alert log and technician feedback.
 ## Quick start
 ```bash
 cd dashboard
-python -m venv .venv && .venv\Scripts\activate
-pip install -r requirements.txt
-python tools/build_reference.py
-streamlit run app.py
+py -3.12 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe tools/build_reference.py
+.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
 ## Notebooks (run order, Kaggle)
