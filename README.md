@@ -7,6 +7,9 @@ The system predicts, for every operating cycle of every engine, the probability 
 raises alerts with an explanation, estimates the remaining useful life (RUL), and presents everything in a Hebrew
 Streamlit dashboard with Slack alerts, an alert log and technician feedback.
 
+**Live demo:** https://cmapss-maintenance-dashboard.streamlit.app — no install needed (Streamlit Community Cloud;
+same results as the local app. Without a Slack webhook in the app's secrets, alerts are kept in the in-app log).
+
 ## Repository
 | Folder | Content |
 |---|---|
