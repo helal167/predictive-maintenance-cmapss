@@ -15,13 +15,19 @@ CREATE TABLE IF NOT EXISTS alerts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   unit_id INTEGER, level TEXT, opened_cycle INTEGER, opened_prob REAL, rul_low INTEGER, rul_high INTEGER,
   reason TEXT, status TEXT DEFAULT 'open', acked_by TEXT, acked_at TEXT, closed_at TEXT, closed_cycle INTEGER,
-  close_reason TEXT, feedback TEXT, note TEXT, flaps INTEGER DEFAULT 0);
+  close_reason TEXT, feedback TEXT, note TEXT, flaps INTEGER DEFAULT 0, opened_at TEXT);
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
 """
 
+try:                                   # clock times in Israel time (the cloud server runs on UTC)
+    from zoneinfo import ZoneInfo
+    TZ = ZoneInfo("Asia/Jerusalem")
+except Exception:
+    TZ = None
+
 
 def _now():
-    return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def conn():
@@ -29,6 +35,8 @@ def conn():
     c = sqlite3.connect(DB, check_same_thread=False)
     c.row_factory = sqlite3.Row
     c.executescript(SCHEMA)
+    if "opened_at" not in [r["name"] for r in c.execute("PRAGMA table_info(alerts)")]:   # logs created before this column
+        c.execute("ALTER TABLE alerts ADD COLUMN opened_at TEXT"); c.commit()
     return c
 
 
@@ -63,14 +71,14 @@ def process(rows, watch_thr, alert_thr, make_reason, on_new_alert):
                     c.execute("UPDATE alerts SET status='closed', closed_at=?, closed_cycle=?, close_reason='upgraded' WHERE id=?",
                               (_now(), cyc, cur["id"]))
                 reason = make_reason(u, cyc)
-                cur_id = c.execute("INSERT INTO alerts (unit_id, level, opened_cycle, opened_prob, rul_low, rul_high, reason) "
-                                   "VALUES (?,?,?,?,?,?,?)", (u, "alert", cyc, p, r["rul_low"], r["rul_high"], reason)).lastrowid
+                cur_id = c.execute("INSERT INTO alerts (unit_id, level, opened_cycle, opened_prob, rul_low, rul_high, reason, opened_at) "
+                                   "VALUES (?,?,?,?,?,?,?,?)", (u, "alert", cyc, p, r["rul_low"], r["rul_high"], reason, _now())).lastrowid
                 act[u] = {"id": cur_id, "level": "alert", "status": "open"}
                 new_alerts.append((u, cyc, p, r["rul_low"], r["rul_high"], reason))
         elif p >= watch_thr:
             if cur is None:
-                cur_id = c.execute("INSERT INTO alerts (unit_id, level, opened_cycle, opened_prob, rul_low, rul_high, reason) "
-                                   "VALUES (?,?,?,?,?,?,?)", (u, "watch", cyc, p, r["rul_low"], r["rul_high"], make_reason(u, cyc))).lastrowid
+                cur_id = c.execute("INSERT INTO alerts (unit_id, level, opened_cycle, opened_prob, rul_low, rul_high, reason, opened_at) "
+                                   "VALUES (?,?,?,?,?,?,?,?)", (u, "watch", cyc, p, r["rul_low"], r["rul_high"], make_reason(u, cyc), _now())).lastrowid
                 act[u] = {"id": cur_id, "level": "watch", "status": "open"}
         elif cur is not None and cur["level"] == "alert":
             # score fell below the alert threshold: Latch keeps it open, but we log the flap

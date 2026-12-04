@@ -93,12 +93,15 @@ def log_view(df):
     v["close_reason"] = v["close_reason"].map({"handled": "טופל", "false_alarm": "התרעת שווא", "checked": "נבדק", "upgraded": "שודרגה להתרעה"})
     v["feedback"] = v["feedback"].map({"correct": "נכונה", "wrong": "שגויה"})
     v["rul"] = v["rul_low"].astype(int).astype(str) + " עד " + v["rul_high"].astype(int).astype(str)
-    cols = [("unit_id", "מנוע"), ("level", "רמה"), ("opened_cycle", "נפתחה במחזור"), ("opened_prob", "ציון"), ("rul", "RUL משוער"),
+    if "opened_at" not in v:
+        v["opened_at"] = None
+    cols = [("unit_id", "מנוע"), ("level", "רמה"), ("opened_cycle", "נפתחה במחזור"), ("opened_at", "נפתחה בשעה"), ("opened_prob", "ציון"), ("rul", "RUL משוער"),
             ("status", "סטטוס"), ("acked_by", "אושר ע\"י"), ("acked_at", "מתי"), ("close_reason", "סיבת סגירה"),
             ("feedback", "משוב"), ("note", "נימוק"), ("flaps", "הבהובים שנחסמו"), ("reason", "למה")]
     v = v[[c for c, _ in cols]].rename(columns=dict(cols)).fillna("")
     v["ציון"] = v["ציון"].map(lambda x: f"{x:.3f}" if x != "" else "")
     v["מתי"] = v["מתי"].map(lambda t: t[5:16] if t else "")
+    v["נפתחה בשעה"] = v["נפתחה בשעה"].map(lambda t: t[5:16] if t else "")
     return v
 
 
@@ -310,6 +313,33 @@ with tab_fleet:
                 else:
                     if b[0].button("נבדק", key=f"chk{a['id']}"):
                         state.close(a["id"], st.session_state.cycle, "checked", None); st.rerun()
+
+    # acknowledged engines: when the alert opened and when it was acknowledged
+    st.subheader("✔ מנועים שאושרו")
+    acked = HIST[HIST["acked_at"].notna()] if not HIST.empty else HIST
+    if acked.empty:
+        st.caption("עוד לא אושרה אף התרעה.")
+    else:
+        def hhmm(t):
+            return "" if not t else f"{t[11:19]}  ({t[8:10]}/{t[5:7]})"
+
+        def took(a, b):
+            if not a or not b:
+                return ""
+            s = int((pd.Timestamp(b) - pd.Timestamp(a)).total_seconds())
+            return f"{s // 60} דק' {s % 60} שנ'" if s >= 60 else f"{s} שנ'"
+
+        acked = acked.sort_values("acked_at", ascending=False)
+        st.markdown(html_table(pd.DataFrame({
+            "מנוע": acked["unit_id"].astype(int),
+            "מחזור ההתרעה": acked["opened_cycle"].astype(int),
+            "שעת ההתרעה": [hhmm(t) for t in acked["opened_at"].fillna("")],
+            "שעת האישור": [hhmm(t) for t in acked["acked_at"]],
+            "זמן עד אישור": [took(a, b) for a, b in zip(acked["opened_at"].fillna(""), acked["acked_at"])],
+            "אושר ע\"י": acked["acked_by"],
+            "סטטוס": acked["status"].map({"acked": "אושרה — ממתינה לסגירה", "closed": "נסגרה"}).fillna(""),
+        })), unsafe_allow_html=True)
+        st.caption("השעות לפי שעון ישראל. \"שעת ההתרעה\" היא הרגע שבו המודל זיהה סיכון לכשל ופתח התרעה; המנוע עצמו עוד לא נכשל.")
 
 # ═════════ Engine detail ═════════
 with tab_engine:
