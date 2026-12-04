@@ -51,6 +51,8 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stSidebar"] { dire
 /* while the page refreshes (every click, every replay step), Streamlit fades the old content to 33% —
    seen as the whole screen blinking. Keep it fully visible; the new content simply replaces it. */
 [data-stale="true"] { opacity:1 !important; transition:none !important; }
+/* the slider track always runs left to right (min on the left); keep its min/max numbers in the same order in Hebrew too */
+[data-testid="stSliderTickBar"] { direction: ltr; }
 .pm-backdrop { position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:999990; }
 .st-key-alertpopup { position:fixed; top:6vh; left:50%; transform:translateX(-50%); width:min(780px,94vw);
   max-height:86vh; overflow:auto; background:#fff; border-radius:14px; padding:18px 22px; z-index:999991;
