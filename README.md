@@ -1,7 +1,6 @@
 # Predictive Maintenance for Turbofan Engines (NASA C-MAPSS FD001)
 
 Final-year project — **מערכת תחזוקה חזויה למכונות תעשייתיות באמצעות למידת מכונה**
-Students: סאאיד ק'זל, הלאל עאמר · Supervisor: מר רגא שמא
 
 The system predicts, for every operating cycle of every engine, the probability of failure within the next 30 cycles,
 raises alerts with an explanation, estimates the remaining useful life (RUL), and presents everything in an English/Hebrew

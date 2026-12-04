@@ -5,7 +5,7 @@ raises **watch** (yellow) and **alert** (red) states, keeps an alert open until 
 explains every alert with **exact SHAP values**, sends a **Slack** message ("expected failure in X cycles because of Y"),
 and records technician **feedback** (correct alert / false alarm).
 
-Final-year project · Students: סאאיד ק'זל, הלאל עאמר · Supervisor: מר רגא שמא
+Final-year project
 
 ## Models (frozen, no training in the app)
 | Purpose | Files | Source |
