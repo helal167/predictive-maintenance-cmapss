@@ -31,6 +31,7 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stSidebar"] { dire
 .msg { background:#f8fafc; border:1px dashed #94a3b8; border-radius:8px; padding:10px 12px; white-space:pre-line; line-height:1.55; }
 .warn { background:#fffbeb; color:#92400e; border-radius:6px; padding:6px 10px; font-size:13px; }
 .big { font-size:34px; font-weight:800; color:#b91c1c; }
+div[role="dialog"], div[role="dialog"] * { direction: rtl; text-align: right; }
 </style>""", unsafe_allow_html=True)
 
 RED, YEL, GRN, GRY, TEAL = "#dc2626", "#ca8a04", "#16a34a", "#6b7280", "#0f766e"
@@ -124,8 +125,34 @@ def on_new_alert(unit, cycle, prob, lo, hi, reason):
     rec = notify.send(unit, cycle, prob, lo, hi, reason, secrets_dict())
     st.session_state.setdefault("toasts", []).append(f"🔴 התרעה חדשה: מנוע {unit} (מחזור {cycle})"
                                                      + (f" — נשלח ל-{notify.delivered_he(rec)}" if rec["delivered"] else ""))
-    if st.session_state.get("demo"):          # guided demo: stop on the first alert so it can be inspected and acknowledged
-        st.session_state.playing = False; st.session_state.demo = False
+    st.session_state.setdefault("popup", []).append(dict(unit=unit, cycle=cycle, prob=prob, lo=lo, hi=hi, reason=reason,
+                                                         sent=notify.delivered_he(rec) if rec["delivered"] else ""))
+    # a new alert pauses the replay and opens a pop-up, so it cannot be missed
+    st.session_state.playing = False; st.session_state.demo = False
+
+
+@st.dialog("🔴 התרעת תחזוקה חדשה", width="large")
+def alert_popup(items):
+    for it in items:
+        st.markdown(f"<div style='background:#fee2e2;border:2px solid #dc2626;border-radius:10px;padding:12px 16px;margin-bottom:10px'>"
+                    f"<div style='font-size:26px;font-weight:800;color:#b91c1c'>מנוע {it['unit']}</div>"
+                    f"<div style='font-size:16px;line-height:1.7'>הסתברות לכשל בתוך 30 מחזורים: <b>{it['prob']:.2f}</b><br>"
+                    f"זמן משוער שנותר: <b>{it['lo']} עד {it['hi']} מחזורים</b><br>"
+                    f"נפתחה במחזור {it['cycle']}<br>למה: {it['reason']}</div></div>", unsafe_allow_html=True)
+    st.caption(("ההודעה נשלחה גם ל-" + items[-1]["sent"] + ". ") if items[-1]["sent"] else "")
+    st.caption("ההשמעה נעצרה. ההתרעה נשארת פתוחה עד אישור.")
+    c = st.columns(3)
+    if c[0].button("✔ אשר טיפול", type="primary", use_container_width=True):
+        act = state.active()
+        for it in items:
+            a = act.get(it["unit"])
+            if a and a["level"] == "alert" and a["status"] == "open":
+                state.acknowledge(a["id"], "טכנאי/ת משמרת")
+        st.rerun()
+    if c[1].button("▶ המשך השמעה", use_container_width=True):
+        st.session_state.playing = True; st.rerun()
+    if c[2].button("סגור חלון", use_container_width=True):
+        st.rerun()
 
 
 def start_demo():
@@ -178,6 +205,9 @@ with st.sidebar:
 advance_to(st.session_state.cycle)
 for t in st.session_state.pop("toasts", []):
     st.toast(t)
+_new_alerts = st.session_state.pop("popup", [])
+if _new_alerts:
+    alert_popup(_new_alerts)
 
 # current view of every engine at the current replay cycle
 cur = SC[SC["time_cycle"] <= st.session_state.cycle].sort_values("time_cycle").groupby("unit_id").tail(1).set_index("unit_id")
