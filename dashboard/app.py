@@ -155,50 +155,55 @@ def clear_popup():
 # once an st.dialog has been shown, it flashes open and closed on every later rerun, i.e. many times a
 # second while the replay plays. This window exists only while alerts are waiting in session_state, and
 # the replay stays paused until one of its buttons is used.
+# To keep it from jumping when a button is pressed: the buttons use callbacks (one page run per click,
+# no st.rerun), the window has the same layout before and after acknowledging (buttons are disabled,
+# not removed), and it always sits in the same slot of the page (see POPUP_SLOT below).
+def _open_alert(unit):
+    a = state.active().get(unit)
+    return a if a and a["level"] == "alert" and a["status"] == "open" else None
+
+
+def _ack(units):
+    for u in units:
+        a = _open_alert(u)
+        if a:
+            state.acknowledge(a["id"], "טכנאי/ת משמרת")
+
+
+def _resume():
+    clear_popup(); st.session_state.playing = True
+
+
 def alert_popup(items):
     """One card per new alert, each with its own acknowledge button; 'acknowledge all' when there are several."""
     st.markdown("<div class='pm-backdrop'></div>", unsafe_allow_html=True)
     with st.container(key="alertpopup"):
         st.markdown("<div style='font-size:24px;font-weight:800;margin-bottom:8px'>🔴 התרעת תחזוקה חדשה</div>",
                     unsafe_allow_html=True)
-        _popup_body(items)
-
-
-def _popup_body(items):
-    def open_alert(unit):
-        a = state.active().get(unit)
-        return a if a and a["level"] == "alert" and a["status"] == "open" else None
-
-    if len(items) > 1:
-        st.markdown(f"**נפתחו {len(items)} התרעות חדשות.** אפשר לאשר כל אחת בנפרד, או את כולן יחד.")
-    for it in items:
-        pending = open_alert(it["unit"])
-        border, bg = ("#dc2626", "#fee2e2") if pending else ("#16a34a", "#f0fdf4")
-        status = "" if pending else "<div style='color:#15803d;font-weight:700;margin-top:4px'>✔ אושר טיפול</div>"
-        st.markdown(f"<div style='background:{bg};border:2px solid {border};border-radius:10px;padding:10px 16px;margin-bottom:6px'>"
-                    f"<div style='font-size:24px;font-weight:800;color:#b91c1c'>מנוע {it['unit']}</div>"
-                    f"<div style='font-size:15px;line-height:1.65'>הסתברות לכשל בתוך 30 מחזורים: <b>{it['prob']:.2f}</b> · "
-                    f"זמן משוער שנותר: <b>{it['lo']} עד {it['hi']} מחזורים</b> · נפתחה במחזור {it['cycle']}<br>"
-                    f"למה: {it['reason']}</div>{status}</div>", unsafe_allow_html=True)
-        if pending and st.button(f"✔ אשר טיפול — מנוע {it['unit']}", key=f"pop_ack{it['unit']}", type="primary"):
-            state.acknowledge(pending["id"], "טכנאי/ת משמרת"); st.rerun()
-    sent = [it["sent"] for it in items if it["sent"]]
-    st.caption((f"ההודעות נשלחו גם ל-{sent[0]}. " if sent else "") + "ההשמעה נעצרה. התרעה נשארת פתוחה עד אישור.")
-    n_open = sum(1 for it in items if open_alert(it["unit"]))
-    c = st.columns(3)
-    if len(items) > 1 and n_open:
-        if c[0].button(f"✔ אשר הכל ({n_open})", type="primary", use_container_width=True):
-            for it in items:
-                a = open_alert(it["unit"])
-                if a:
-                    state.acknowledge(a["id"], "טכנאי/ת משמרת")
-            st.rerun()
-    elif not n_open:
-        c[0].success("כל ההתרעות אושרו")
-    if c[1].button("▶ המשך השמעה", use_container_width=True):
-        clear_popup(); st.session_state.playing = True; st.rerun()
-    if c[2].button("סגור חלון", use_container_width=True):
-        clear_popup(); st.rerun()
+        if len(items) > 1:
+            st.markdown(f"**נפתחו {len(items)} התרעות חדשות.** אפשר לאשר כל אחת בנפרד, או את כולן יחד.")
+        n_open = 0
+        for it in items:
+            pending = _open_alert(it["unit"]) is not None
+            n_open += pending
+            border, bg = ("#dc2626", "#fee2e2") if pending else ("#16a34a", "#f0fdf4")
+            st.markdown(f"<div style='background:{bg};border:2px solid {border};border-radius:10px;padding:10px 16px;margin-bottom:6px'>"
+                        f"<div style='font-size:24px;font-weight:800;color:#b91c1c'>מנוע {it['unit']}</div>"
+                        f"<div style='font-size:15px;line-height:1.65'>הסתברות לכשל בתוך 30 מחזורים: <b>{it['prob']:.2f}</b> · "
+                        f"זמן משוער שנותר: <b>{it['lo']} עד {it['hi']} מחזורים</b> · נפתחה במחזור {it['cycle']}<br>"
+                        f"למה: {it['reason']}</div></div>", unsafe_allow_html=True)
+            st.button(f"✔ אשר טיפול — מנוע {it['unit']}" if pending else f"✔ אושר טיפול — מנוע {it['unit']}",
+                      key=f"pop_ack{it['unit']}", type="primary" if pending else "secondary", disabled=not pending,
+                      on_click=_ack, args=([it["unit"]],))
+        sent = [it["sent"] for it in items if it["sent"]]
+        st.caption((f"ההודעות נשלחו גם ל-{sent[0]}. " if sent else "") + "ההשמעה נעצרה. התרעה נשארת פתוחה עד אישור.")
+        c = st.columns(3)
+        if len(items) > 1:
+            c[0].button(f"✔ אשר הכל ({n_open})" if n_open else "✔ כל ההתרעות אושרו", key="pop_ackall",
+                        type="primary" if n_open else "secondary", disabled=not n_open, use_container_width=True,
+                        on_click=_ack, args=([it["unit"] for it in items],))
+        c[1].button("▶ המשך השמעה", key="pop_resume", use_container_width=True, on_click=_resume)
+        c[2].button("סגור חלון", key="pop_close", use_container_width=True, on_click=clear_popup)
 
 
 def start_demo():
@@ -251,9 +256,15 @@ with st.sidebar:
 advance_to(st.session_state.cycle)
 for t in st.session_state.pop("toasts", []):
     st.toast(t)
+# The window always takes the same slot of the page, so opening or closing it never shifts the rest of the
+# page. When no alert waits, the slot gets an explicit empty element: the replay refreshes the page with
+# st.rerun, and in such refreshes Streamlit leaves on screen anything that was simply not drawn again.
 if st.session_state.get("popup"):
     st.session_state.playing = False
-    alert_popup(list(st.session_state.popup))
+    with st.container(key="popupslot"):
+        alert_popup(list(st.session_state.popup))
+else:
+    st.empty()
 
 # current view of every engine at the current replay cycle
 cur = SC[SC["time_cycle"] <= st.session_state.cycle].sort_values("time_cycle").groupby("unit_id").tail(1).set_index("unit_id")
