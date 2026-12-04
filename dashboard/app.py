@@ -41,7 +41,10 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stSidebar"] { dire
 .msg { background:#f8fafc; border:1px dashed #94a3b8; border-radius:8px; padding:10px 12px; white-space:pre-line; line-height:1.55; }
 .warn { background:#fffbeb; color:#92400e; border-radius:6px; padding:6px 10px; font-size:13px; }
 .big { font-size:34px; font-weight:800; color:#b91c1c; }
-div[role="dialog"], div[role="dialog"] * { direction: rtl; text-align: right; }
+.pm-backdrop { position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:999990; }
+.st-key-alertpopup { position:fixed; top:6vh; left:50%; transform:translateX(-50%); width:min(780px,94vw);
+  max-height:86vh; overflow:auto; background:#fff; border-radius:14px; padding:18px 22px; z-index:999991;
+  box-shadow:0 20px 60px rgba(0,0,0,.35); direction:rtl; }
 </style>""", unsafe_allow_html=True)
 
 RED, YEL, GRN, GRY, TEAL = "#dc2626", "#ca8a04", "#16a34a", "#6b7280", "#0f766e"
@@ -148,12 +151,20 @@ def clear_popup():
     st.session_state.popup = []
 
 
-# The pop-up list stays in session_state until a button in the window (or its X) is used, so a rerun
-# redraws the same window instead of closing it; while it is open the replay stays paused.
-@st.dialog("🔴 התרעת תחזוקה חדשה", width="large", on_dismiss=clear_popup)
+# The pop-up is our own fixed window over a dimmed page (CSS on the keyed container), not st.dialog:
+# once an st.dialog has been shown, it flashes open and closed on every later rerun, i.e. many times a
+# second while the replay plays. This window exists only while alerts are waiting in session_state, and
+# the replay stays paused until one of its buttons is used.
 def alert_popup(items):
-    """One card per new alert, each with its own acknowledge button; 'acknowledge all' when there are several.
-    Clicking inside the dialog reruns only the dialog, so it stays open until it is closed."""
+    """One card per new alert, each with its own acknowledge button; 'acknowledge all' when there are several."""
+    st.markdown("<div class='pm-backdrop'></div>", unsafe_allow_html=True)
+    with st.container(key="alertpopup"):
+        st.markdown("<div style='font-size:24px;font-weight:800;margin-bottom:8px'>🔴 התרעת תחזוקה חדשה</div>",
+                    unsafe_allow_html=True)
+        _popup_body(items)
+
+
+def _popup_body(items):
     def open_alert(unit):
         a = state.active().get(unit)
         return a if a and a["level"] == "alert" and a["status"] == "open" else None
@@ -170,7 +181,7 @@ def alert_popup(items):
                     f"זמן משוער שנותר: <b>{it['lo']} עד {it['hi']} מחזורים</b> · נפתחה במחזור {it['cycle']}<br>"
                     f"למה: {it['reason']}</div>{status}</div>", unsafe_allow_html=True)
         if pending and st.button(f"✔ אשר טיפול — מנוע {it['unit']}", key=f"pop_ack{it['unit']}", type="primary"):
-            state.acknowledge(pending["id"], "טכנאי/ת משמרת"); st.rerun(scope="fragment")
+            state.acknowledge(pending["id"], "טכנאי/ת משמרת"); st.rerun()
     sent = [it["sent"] for it in items if it["sent"]]
     st.caption((f"ההודעות נשלחו גם ל-{sent[0]}. " if sent else "") + "ההשמעה נעצרה. התרעה נשארת פתוחה עד אישור.")
     n_open = sum(1 for it in items if open_alert(it["unit"]))
@@ -181,7 +192,7 @@ def alert_popup(items):
                 a = open_alert(it["unit"])
                 if a:
                     state.acknowledge(a["id"], "טכנאי/ת משמרת")
-            st.rerun(scope="fragment")
+            st.rerun()
     elif not n_open:
         c[0].success("כל ההתרעות אושרו")
     if c[1].button("▶ המשך השמעה", use_container_width=True):
