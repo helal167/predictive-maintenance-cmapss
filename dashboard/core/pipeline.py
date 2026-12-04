@@ -43,18 +43,33 @@ SENSOR_HE = {
     "sensor_20": "זרימת קירור טורבינה גבוהה (W31)", "sensor_21": "זרימת קירור טורבינה נמוכה (W32)",
 }
 SUFFIX_HE = {"_rmean": "ממוצע נע", "_rstd": "תנודתיות", "_delta": "שינוי מהמחזור הקודם", "_slope": "מגמה"}
+SENSOR_EN = {
+    "sensor_2": "LPC outlet temp. (T24)", "sensor_3": "HPC outlet temp. (T30)",
+    "sensor_4": "LPT outlet temp. (T50)", "sensor_7": "HPC outlet pressure (P30)",
+    "sensor_8": "Fan speed (Nf)", "sensor_9": "Core speed (Nc)",
+    "sensor_11": "HPC outlet static pressure (Ps30)", "sensor_12": "Fuel flow to Ps30 ratio (phi)",
+    "sensor_13": "Corrected fan speed (NRf)", "sensor_14": "Corrected core speed (NRc)",
+    "sensor_15": "Bypass ratio (BPR)", "sensor_17": "Bleed enthalpy (htBleed)",
+    "sensor_20": "HPT coolant bleed (W31)", "sensor_21": "LPT coolant bleed (W32)",
+}
+SUFFIX_EN = {"_rmean": "rolling mean", "_rstd": "volatility", "_delta": "change from previous cycle", "_slope": "trend"}
 
 
 def feature_label(f):
-    """Human-readable Hebrew label for an engineered feature."""
-    for suf, he in SUFFIX_HE.items():
+    """Human-readable label (Hebrew or English, by the interface language) for an engineered feature."""
+    from core.i18n import lang
+    en = lang() == "en"
+    sensors, suffixes = (SENSOR_EN, SUFFIX_EN) if en else (SENSOR_HE, SUFFIX_HE)
+    for suf, name in suffixes.items():
         if f.endswith(suf):
-            return f"{SENSOR_HE.get(f[:-len(suf)], f[:-len(suf)])} — {he}"
-    if f in SENSOR_HE:
-        return SENSOR_HE[f]
+            return f"{sensors.get(f[:-len(suf)], f[:-len(suf)])} — {name}"
+    if f in sensors:
+        return sensors[f]
     if f == "cycle_norm":
-        return "גיל המנוע (מחזורים)"
-    return {"op_setting_1": "הגדרת הפעלה 1", "op_setting_2": "הגדרת הפעלה 2", "op_setting_3": "הגדרת הפעלה 3"}.get(f, f)
+        return "Engine age (cycles)" if en else "גיל המנוע (מחזורים)"
+    if f.startswith("op_setting_"):
+        return ("Operating setting " if en else "הגדרת הפעלה ") + f[-1]
+    return f
 
 
 # ── Stage-3 feature engineering (verbatim) ──

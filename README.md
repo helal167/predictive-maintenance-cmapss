@@ -4,11 +4,12 @@ Final-year project — **מערכת תחזוקה חזויה למכונות תע�
 Students: סאאיד ק'זל, הלאל עאמר · Supervisor: מר רגא שמא
 
 The system predicts, for every operating cycle of every engine, the probability of failure within the next 30 cycles,
-raises alerts with an explanation, estimates the remaining useful life (RUL), and presents everything in a Hebrew
+raises alerts with an explanation, estimates the remaining useful life (RUL), and presents everything in an English/Hebrew
 Streamlit dashboard with Slack alerts, an alert log and technician feedback.
 
 **Live demo:** https://cmapss-maintenance-dashboard.streamlit.app — no install needed (Streamlit Community Cloud;
 same results as the local app. Without a Slack webhook in the app's secrets, alerts are kept in the in-app log).
+The interface is in English by default; switch to Hebrew in the sidebar, or open https://cmapss-maintenance-dashboard.streamlit.app/?lang=he
 
 ## Repository
 | Folder | Content |

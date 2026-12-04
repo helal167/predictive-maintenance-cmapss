@@ -31,14 +31,21 @@ def _now():
 
 
 def set_db(path):
-    """Use another log file (the web version gives every visitor a private log)."""
-    global DB
-    DB = path
+    """Use another log file for this visitor (the web version gives every visitor a private log).
+    Kept in the visitor's session, not in a module variable shared by all visitors."""
+    import streamlit as st
+    st.session_state["_alerts_db"] = path
+
+
+def db_path():
+    from core.i18n import session_get
+    return session_get("_alerts_db") or DB
 
 
 def conn():
-    os.makedirs(os.path.dirname(DB), exist_ok=True)
-    c = sqlite3.connect(DB, check_same_thread=False)
+    path = db_path()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    c = sqlite3.connect(path, check_same_thread=False)
     c.row_factory = sqlite3.Row
     c.executescript(SCHEMA)
     if "opened_at" not in [r["name"] for r in c.execute("PRAGMA table_info(alerts)")]:   # logs created before this column

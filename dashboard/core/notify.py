@@ -16,18 +16,37 @@ import urllib.request
 from datetime import datetime
 from email.mime.text import MIMEText
 
+from core.i18n import t
+
 OUTBOX = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "outbox")
 
 
 def set_outbox(path):
-    """Use another outbox folder (the web version gives every visitor a private one)."""
-    global OUTBOX
-    OUTBOX = path
+    """Use another outbox folder for this visitor (kept in the visitor's session, not shared)."""
+    import streamlit as st
+    st.session_state["_outbox"] = path
+
+
+def outbox():
+    from core.i18n import session_get
+    return session_get("_outbox") or OUTBOX
 
 CHANNEL_HE = {"slack": "Slack", "email": "מייל"}
 
 
+def channel_name(c):
+    return {"slack": "Slack", "email": t("מייל", "e-mail")}.get(c, c)
+
+
 def build_message(unit, cycle, prob, rul_low, rul_high, reason):
+    if t("he", "en") == "en":
+        subject = f"🔴 Engine {unit} — maintenance alert"
+        body = (f"{subject}\n"
+                f"Expected failure in about {rul_low} to {rul_high} cycles (probability of failure within 30 cycles: {prob:.2f}).\n"
+                f"Because of: {reason}.\n"
+                f"Opened at cycle {cycle}. The alert stays open until it is acknowledged in the dashboard.\n"
+                f"Action: acknowledge in the dashboard and open a work order.")
+        return subject, body
     subject = f"🔴 מנוע {unit} — התרעת תחזוקה"
     body = (f"{subject}\n"
             f"חריגה צפויה בתוך כ-{rul_low} עד {rul_high} מחזורים (הסתברות לכשל בתוך 30 מחזורים: {prob:.2f}).\n"
@@ -44,14 +63,16 @@ def slack_payload(unit, cycle, prob, rul_low, rul_high, reason, subject, body):
         "blocks": [
             {"type": "header", "text": {"type": "plain_text", "text": subject, "emoji": True}},
             {"type": "section", "fields": [
-                {"type": "mrkdwn", "text": f"*הסתברות לכשל בתוך 30 מחזורים:*\n{prob:.2f}"},
-                {"type": "mrkdwn", "text": f"*זמן משוער שנותר (RUL):*\n{rul_low} עד {rul_high} מחזורים"},
-                {"type": "mrkdwn", "text": f"*נפתחה במחזור:*\n{cycle}"},
-                {"type": "mrkdwn", "text": "*מצב:*\nפתוחה — ממתינה לאישור"},
+                {"type": "mrkdwn", "text": t("*הסתברות לכשל בתוך 30 מחזורים:*", "*Probability of failure within 30 cycles:*") + f"\n{prob:.2f}"},
+                {"type": "mrkdwn", "text": t("*זמן משוער שנותר (RUL):*", "*Estimated remaining life (RUL):*")
+                 + "\n" + t(f"{rul_low} עד {rul_high} מחזורים", f"{rul_low} to {rul_high} cycles")},
+                {"type": "mrkdwn", "text": t("*נפתחה במחזור:*", "*Opened at cycle:*") + f"\n{cycle}"},
+                {"type": "mrkdwn", "text": t("*מצב:*\nפתוחה — ממתינה לאישור", "*Status:*\nOpen — waiting for acknowledgement")},
             ]},
-            {"type": "section", "text": {"type": "mrkdwn", "text": f"*למה?* {reason}."}},
+            {"type": "section", "text": {"type": "mrkdwn", "text": t("*למה?* ", "*Why?* ") + f"{reason}."}},
             {"type": "context", "elements": [{"type": "mrkdwn",
-                "text": "פעולה: לאשר בממשק ולפתוח הזמנת עבודה. ההתרעה תישאר פתוחה עד שתאושר (Latch)."}]},
+                "text": t("פעולה: לאשר בממשק ולפתוח הזמנת עבודה. ההתרעה תישאר פתוחה עד שתאושר (Latch).",
+                          "Action: acknowledge in the dashboard and open a work order. The alert stays open until acknowledged (latch).")}]},
         ],
     }
 
@@ -68,7 +89,7 @@ def configured(secrets):
 
 def send(unit, cycle, prob, rul_low, rul_high, reason, secrets=None):
     subject, body = build_message(unit, cycle, prob, rul_low, rul_high, reason)
-    os.makedirs(OUTBOX, exist_ok=True)
+    box = outbox(); os.makedirs(box, exist_ok=True)
     rec = {"time": datetime.now().isoformat(timespec="seconds"), "unit": unit, "cycle": cycle, "prob": round(prob, 4),
            "rul_low": rul_low, "rul_high": rul_high, "subject": subject, "body": body, "delivered": [], "errors": {}}
     secrets = secrets or {}
@@ -81,7 +102,7 @@ def send(unit, cycle, prob, rul_low, rul_high, reason, secrets=None):
                                          headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=10) as resp:
                 if resp.status != 200:
-                    raise RuntimeError(f"Slack החזיר קוד {resp.status}")
+                    raise RuntimeError(t(f"Slack החזיר קוד {resp.status}", f"Slack returned status {resp.status}"))
             rec["delivered"].append("slack")
         except Exception as e:
             rec["errors"]["slack"] = str(e)
@@ -96,19 +117,19 @@ def send(unit, cycle, prob, rul_low, rul_high, reason, secrets=None):
             rec["errors"]["email"] = str(e)
     if not rec["errors"]:
         del rec["errors"]
-    with open(os.path.join(OUTBOX, "alerts_outbox.jsonl"), "a", encoding="utf-8") as f:
+    with open(os.path.join(box, "alerts_outbox.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    with open(os.path.join(OUTBOX, "alerts_outbox.txt"), "a", encoding="utf-8") as f:
+    with open(os.path.join(box, "alerts_outbox.txt"), "a", encoding="utf-8") as f:
         f.write(body + "\n" + "-" * 60 + "\n")
     return rec
 
 
 def delivered_he(rec):
-    return ", ".join(CHANNEL_HE.get(c, c) for c in rec.get("delivered", [])) or "תיבת יוצא מקומית בלבד"
+    return ", ".join(channel_name(c) for c in rec.get("delivered", [])) or t("תיבת יוצא מקומית בלבד", "local outbox only")
 
 
 def read_outbox(n=50):
-    p = os.path.join(OUTBOX, "alerts_outbox.jsonl")
+    p = os.path.join(outbox(), "alerts_outbox.jsonl")
     if not os.path.exists(p):
         return []
     lines = open(p, encoding="utf-8").read().strip().splitlines()
@@ -117,6 +138,6 @@ def read_outbox(n=50):
 
 def clear_outbox():
     for fn in ("alerts_outbox.jsonl", "alerts_outbox.txt"):
-        p = os.path.join(OUTBOX, fn)
+        p = os.path.join(outbox(), fn)
         if os.path.exists(p):
             os.remove(p)
