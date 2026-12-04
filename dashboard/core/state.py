@@ -30,6 +30,12 @@ def _now():
     return datetime.now(TZ).strftime("%Y-%m-%d %H:%M:%S")
 
 
+def set_db(path):
+    """Use another log file (the web version gives every visitor a private log)."""
+    global DB
+    DB = path
+
+
 def conn():
     os.makedirs(os.path.dirname(DB), exist_ok=True)
     c = sqlite3.connect(DB, check_same_thread=False)

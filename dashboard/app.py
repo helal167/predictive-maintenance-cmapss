@@ -1,7 +1,9 @@
 """מערכת תחזוקה חזויה — Dashboard (Streamlit). הפעלה:  streamlit run app.py"""
 import json
 import os
+import tempfile
 import time
+import uuid
 
 import numpy as np
 import pandas as pd
@@ -12,6 +14,14 @@ from core import notify, state
 from core.pipeline import (ACTIVE, ALERT_THR, MODELS, Models, feature_label, load_test_set, read_cmapss, rul_band)
 
 st.set_page_config(page_title="תחזוקה חזויה — צי מנועים", page_icon="🛠️", layout="wide")
+
+# On the web (Streamlit Community Cloud) every visitor gets a private alert log and outbox. With one shared log,
+# two open tabs advanced and reset each other's replay, and pop-ups appeared and vanished.
+# Locally the log stays in dashboard/state/ and survives restarts.
+if os.path.isdir("/mount/src"):
+    _sid = st.session_state.setdefault("sid", uuid.uuid4().hex[:12])
+    _base = os.path.join(tempfile.gettempdir(), "pm_sessions", _sid)
+    state.set_db(os.path.join(_base, "alerts.db")); notify.set_outbox(os.path.join(_base, "outbox"))
 
 # ── RTL + visual style ──
 st.markdown("""
@@ -134,7 +144,13 @@ def on_new_alert(unit, cycle, prob, lo, hi, reason):
     st.session_state.playing = False; st.session_state.demo = False
 
 
-@st.dialog("🔴 התרעת תחזוקה חדשה", width="large")
+def clear_popup():
+    st.session_state.popup = []
+
+
+# The pop-up list stays in session_state until a button in the window (or its X) is used, so a rerun
+# redraws the same window instead of closing it; while it is open the replay stays paused.
+@st.dialog("🔴 התרעת תחזוקה חדשה", width="large", on_dismiss=clear_popup)
 def alert_popup(items):
     """One card per new alert, each with its own acknowledge button; 'acknowledge all' when there are several.
     Clicking inside the dialog reruns only the dialog, so it stays open until it is closed."""
@@ -169,13 +185,13 @@ def alert_popup(items):
     elif not n_open:
         c[0].success("כל ההתרעות אושרו")
     if c[1].button("▶ המשך השמעה", use_container_width=True):
-        st.session_state.playing = True; st.rerun()
+        clear_popup(); st.session_state.playing = True; st.rerun()
     if c[2].button("סגור חלון", use_container_width=True):
-        st.rerun()
+        clear_popup(); st.rerun()
 
 
 def start_demo():
-    state.reset(); notify.clear_outbox()
+    state.reset(); notify.clear_outbox(); clear_popup()
     st.session_state.cycle = DEMO_START; st.session_state.playing = True; st.session_state.demo = True
 
 
@@ -213,7 +229,7 @@ with st.sidebar:
     st.metric("מחזור נוכחי", st.session_state.cycle)
     if st.button("↺ איפוס ההדגמה (מוחק יומן והודעות)"):
         state.reset(); notify.clear_outbox(); st.session_state.cycle = 1; st.session_state.playing = False
-        st.session_state.demo = False; st.rerun()
+        st.session_state.demo = False; clear_popup(); st.rerun()
     st.divider()
     st.caption(f"כלל התרעה קפוא: הסתברות ≥ {ALERT_THR} (k=1). סף \"מעקב\": ≥ {WATCH_THR} (נבחר על נתוני פיתוח בלבד).")
     st.caption("✅ חתימת התצורה הקפואה אומתה" if M.config_ok else "⚠ חתימת התצורה לא תואמת!")
@@ -224,9 +240,9 @@ with st.sidebar:
 advance_to(st.session_state.cycle)
 for t in st.session_state.pop("toasts", []):
     st.toast(t)
-_new_alerts = st.session_state.pop("popup", [])
-if _new_alerts:
-    alert_popup(_new_alerts)
+if st.session_state.get("popup"):
+    st.session_state.playing = False
+    alert_popup(list(st.session_state.popup))
 
 # current view of every engine at the current replay cycle
 cur = SC[SC["time_cycle"] <= st.session_state.cycle].sort_values("time_cycle").groupby("unit_id").tail(1).set_index("unit_id")

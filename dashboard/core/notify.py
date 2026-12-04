@@ -17,6 +17,13 @@ from datetime import datetime
 from email.mime.text import MIMEText
 
 OUTBOX = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "outbox")
+
+
+def set_outbox(path):
+    """Use another outbox folder (the web version gives every visitor a private one)."""
+    global OUTBOX
+    OUTBOX = path
+
 CHANNEL_HE = {"slack": "Slack", "email": "מייל"}
 
 
