@@ -133,22 +133,38 @@ def on_new_alert(unit, cycle, prob, lo, hi, reason):
 
 @st.dialog("🔴 התרעת תחזוקה חדשה", width="large")
 def alert_popup(items):
+    """One card per new alert, each with its own acknowledge button; 'acknowledge all' when there are several.
+    Clicking inside the dialog reruns only the dialog, so it stays open until it is closed."""
+    def open_alert(unit):
+        a = state.active().get(unit)
+        return a if a and a["level"] == "alert" and a["status"] == "open" else None
+
+    if len(items) > 1:
+        st.markdown(f"**נפתחו {len(items)} התרעות חדשות.** אפשר לאשר כל אחת בנפרד, או את כולן יחד.")
     for it in items:
-        st.markdown(f"<div style='background:#fee2e2;border:2px solid #dc2626;border-radius:10px;padding:12px 16px;margin-bottom:10px'>"
-                    f"<div style='font-size:26px;font-weight:800;color:#b91c1c'>מנוע {it['unit']}</div>"
-                    f"<div style='font-size:16px;line-height:1.7'>הסתברות לכשל בתוך 30 מחזורים: <b>{it['prob']:.2f}</b><br>"
-                    f"זמן משוער שנותר: <b>{it['lo']} עד {it['hi']} מחזורים</b><br>"
-                    f"נפתחה במחזור {it['cycle']}<br>למה: {it['reason']}</div></div>", unsafe_allow_html=True)
-    st.caption(("ההודעה נשלחה גם ל-" + items[-1]["sent"] + ". ") if items[-1]["sent"] else "")
-    st.caption("ההשמעה נעצרה. ההתרעה נשארת פתוחה עד אישור.")
+        pending = open_alert(it["unit"])
+        border, bg = ("#dc2626", "#fee2e2") if pending else ("#16a34a", "#f0fdf4")
+        status = "" if pending else "<div style='color:#15803d;font-weight:700;margin-top:4px'>✔ אושר טיפול</div>"
+        st.markdown(f"<div style='background:{bg};border:2px solid {border};border-radius:10px;padding:10px 16px;margin-bottom:6px'>"
+                    f"<div style='font-size:24px;font-weight:800;color:#b91c1c'>מנוע {it['unit']}</div>"
+                    f"<div style='font-size:15px;line-height:1.65'>הסתברות לכשל בתוך 30 מחזורים: <b>{it['prob']:.2f}</b> · "
+                    f"זמן משוער שנותר: <b>{it['lo']} עד {it['hi']} מחזורים</b> · נפתחה במחזור {it['cycle']}<br>"
+                    f"למה: {it['reason']}</div>{status}</div>", unsafe_allow_html=True)
+        if pending and st.button(f"✔ אשר טיפול — מנוע {it['unit']}", key=f"pop_ack{it['unit']}", type="primary"):
+            state.acknowledge(pending["id"], "טכנאי/ת משמרת"); st.rerun(scope="fragment")
+    sent = [it["sent"] for it in items if it["sent"]]
+    st.caption((f"ההודעות נשלחו גם ל-{sent[0]}. " if sent else "") + "ההשמעה נעצרה. התרעה נשארת פתוחה עד אישור.")
+    n_open = sum(1 for it in items if open_alert(it["unit"]))
     c = st.columns(3)
-    if c[0].button("✔ אשר טיפול", type="primary", use_container_width=True):
-        act = state.active()
-        for it in items:
-            a = act.get(it["unit"])
-            if a and a["level"] == "alert" and a["status"] == "open":
-                state.acknowledge(a["id"], "טכנאי/ת משמרת")
-        st.rerun()
+    if len(items) > 1 and n_open:
+        if c[0].button(f"✔ אשר הכל ({n_open})", type="primary", use_container_width=True):
+            for it in items:
+                a = open_alert(it["unit"])
+                if a:
+                    state.acknowledge(a["id"], "טכנאי/ת משמרת")
+            st.rerun(scope="fragment")
+    elif not n_open:
+        c[0].success("כל ההתרעות אושרו")
     if c[1].button("▶ המשך השמעה", use_container_width=True):
         st.session_state.playing = True; st.rerun()
     if c[2].button("סגור חלון", use_container_width=True):
