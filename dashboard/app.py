@@ -41,6 +41,9 @@ html, body, [data-testid="stAppViewContainer"], [data-testid="stSidebar"] { dire
 .msg { background:#f8fafc; border:1px dashed #94a3b8; border-radius:8px; padding:10px 12px; white-space:pre-line; line-height:1.55; }
 .warn { background:#fffbeb; color:#92400e; border-radius:6px; padding:6px 10px; font-size:13px; }
 .big { font-size:34px; font-weight:800; color:#b91c1c; }
+/* while the page refreshes (every click, every replay step), Streamlit fades the old content to 33% —
+   seen as the whole screen blinking. Keep it fully visible; the new content simply replaces it. */
+[data-stale="true"] { opacity:1 !important; transition:none !important; }
 .pm-backdrop { position:fixed; inset:0; background:rgba(15,23,42,.45); z-index:999990; }
 .st-key-alertpopup { position:fixed; top:6vh; left:50%; transform:translateX(-50%); width:min(780px,94vw);
   max-height:86vh; overflow:auto; background:#fff; border-radius:14px; padding:18px 22px; z-index:999991;
