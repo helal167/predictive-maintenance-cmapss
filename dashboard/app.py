@@ -59,6 +59,8 @@ WATCH_THR = json.load(open(os.path.join(MODELS, "watch_threshold.json")))["watch
 SC, XALL = replay_data()
 SHAP = M.shap_values(XALL)
 MAXC = int(SC["time_cycle"].max())
+FIRST_ALERT = int(SC.loc[SC["prob"] >= ALERT_THR, "time_cycle"].min())   # first cycle where any engine crosses the frozen threshold
+DEMO_START = max(1, FIRST_ALERT - 8)                                      # demo starts a few cycles before it
 
 
 def html_bars(labels, values):
@@ -122,6 +124,13 @@ def on_new_alert(unit, cycle, prob, lo, hi, reason):
     rec = notify.send(unit, cycle, prob, lo, hi, reason, secrets_dict())
     st.session_state.setdefault("toasts", []).append(f"🔴 התרעה חדשה: מנוע {unit} (מחזור {cycle})"
                                                      + (f" — נשלח ל-{notify.delivered_he(rec)}" if rec["delivered"] else ""))
+    if st.session_state.get("demo"):          # guided demo: stop on the first alert so it can be inspected and acknowledged
+        st.session_state.playing = False; st.session_state.demo = False
+
+
+def start_demo():
+    state.reset(); notify.clear_outbox()
+    st.session_state.cycle = DEMO_START; st.session_state.playing = True; st.session_state.demo = True
 
 
 def advance_to(cycle):
@@ -149,7 +158,7 @@ with st.sidebar:
         st.session_state.cycle = min(MAXC, st.session_state.cycle + 1)
     speed = st.select_slider("מהירות (מחזורים לשנייה)", options=[1, 2, 5, 10, 20], value=5)
     j1, j2 = st.columns([2, 1], vertical_alignment="bottom")
-    jump = j1.number_input("קפיצה קדימה למחזור", 1, MAXC, 100)
+    jump = j1.number_input("קפיצה קדימה למחזור", 1, MAXC, FIRST_ALERT)
     if j2.button("קפוץ", use_container_width=True):
         if jump < st.session_state.cycle:
             st.warning("אפשר לקפוץ רק קדימה. כדי לחזור אחורה — אפסו את ההדגמה.")
@@ -157,7 +166,8 @@ with st.sidebar:
             st.session_state.cycle = int(jump)
     st.metric("מחזור נוכחי", st.session_state.cycle)
     if st.button("↺ איפוס ההדגמה (מוחק יומן והודעות)"):
-        state.reset(); notify.clear_outbox(); st.session_state.cycle = 1; st.session_state.playing = False; st.rerun()
+        state.reset(); notify.clear_outbox(); st.session_state.cycle = 1; st.session_state.playing = False
+        st.session_state.demo = False; st.rerun()
     st.divider()
     st.caption(f"כלל התרעה קפוא: הסתברות ≥ {ALERT_THR} (k=1). סף \"מעקב\": ≥ {WATCH_THR} (נבחר על נתוני פיתוח בלבד).")
     st.caption("✅ חתימת התצורה הקפואה אומתה" if M.config_ok else "⚠ חתימת התצורה לא תואמת!")
@@ -189,6 +199,18 @@ tab_fleet, tab_engine, tab_log, tab_new, tab_perf = st.tabs(
 
 # ═════════ Fleet ═════════
 with tab_fleet:
+    d1, d2 = st.columns([1, 3], vertical_alignment="center")
+    if d1.button("🎬 הדגמה: הצג התרעה", type="primary", use_container_width=True):
+        start_demo(); st.rerun()
+    waiting = [a for a in ACT.values() if a["level"] == "alert" and a["status"] == "open"]
+    if waiting:
+        d2.error("🔴 התרעה פעילה: " + ", ".join(f"מנוע {a['unit_id']} (נפתחה במחזור {a['opened_cycle']})" for a in waiting)
+                 + " — ממתינה לאישור טיפול. ההסבר והזמן שנותר — בכרטיס מימין ובלשונית \"מנוע\".")
+    elif st.session_state.get("demo"):
+        d2.info(f"▶ ההדגמה רצה מהמחזור {DEMO_START}. בעוד כמה שניות מנוע יחצה את סף ההתרעה ({ALERT_THR}).")
+    elif st.session_state.cycle < FIRST_ALERT and not ACT:
+        d2.info(f"👈 לחצו על \"הדגמה\" כדי לראות התרעה תוך שניות. בנתוני הבדיקה ההתרעה הראשונה מופיעה במחזור {FIRST_ALERT}, "
+                f"ולכן בהשמעה רגילה ממחזור 1 צריך לחכות.")
     levels = {u: level_of(u) for u in cur.index}
     n_alert = sum(1 for v in levels.values() if v == "alert")
     n_wait = sum(1 for a in ACT.values() if a["level"] == "alert" and a["status"] == "open")
@@ -217,7 +239,7 @@ with tab_fleet:
         st.subheader("התרעות פתוחות")
         opened = sorted(ACT.values(), key=lambda a: (a["level"] != "alert", a["status"] != "open", -a["opened_cycle"]))
         if not opened:
-            st.info("אין התרעות פתוחות. הפעילו את ההשמעה בסרגל הצד.")
+            st.info("אין התרעות פתוחות. לחצו על \"🎬 הדגמה: הצג התרעה\" למעלה, או הפעילו את ההשמעה בסרגל הצד.")
         for a in opened:
             with st.container(border=True):
                 tag = "<span class='tag a'>התרעה</span>" if a["level"] == "alert" else "<span class='tag w'>מעקב</span>"
@@ -376,7 +398,10 @@ with tab_perf:
             st.bar_chart(al)
 
 # ── auto-advance while playing ──
+# Each rerun costs time (more on the cloud), so at higher speeds several cycles are taken per rerun.
+# advance_to() still processes every cycle in between, so no alert is skipped. The demo goes one cycle at a time.
 if st.session_state.playing and st.session_state.cycle < MAXC:
-    time.sleep(1.0 / speed)
-    st.session_state.cycle = min(MAXC, st.session_state.cycle + 1)
+    step = 1 if st.session_state.get("demo") else max(1, speed // 4)
+    time.sleep(min(1.0, step / speed))
+    st.session_state.cycle = min(MAXC, st.session_state.cycle + step)
     st.rerun()
